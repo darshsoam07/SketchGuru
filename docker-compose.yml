@@ -1,11 +1,15 @@
+# Default stack: Next.js (same-origin /api/v1 proxy) -> FastAPI -> MongoDB.
+# MongoDB is NOT published to the host. For local database tooling use the opt-in override:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Production release requirement: MongoDB must run with authentication (see docs/security-notes.md).
 services:
   mongo:
     image: mongo:7
     restart: unless-stopped
     environment:
       MONGO_INITDB_DATABASE: sketchguru
-    ports:
-      - "27017:27017"
+    expose:
+      - "27017"
     volumes:
       - sketchguru_mongo:/data/db
     healthcheck:
@@ -23,7 +27,8 @@ services:
       MONGODB_DB: sketchguru
       WEB_ORIGIN: http://localhost:3000
     ports:
-      - "8000:8000"
+      # Loopback only: lets you open http://localhost:8000/docs. The browser talks to the API through the web proxy.
+      - "127.0.0.1:8000:8000"
     depends_on:
       mongo:
         condition: service_healthy
@@ -38,9 +43,8 @@ services:
       context: .
       dockerfile: ./apps/web/Dockerfile
     restart: unless-stopped
-    env_file: ./apps/web/.env
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+      # Server-side only: never exposed to browser JavaScript. Read at runtime by the /api/v1 proxy and /api/health.
       API_INTERNAL_URL: http://api:8000
     ports:
       - "3000:3000"
@@ -48,7 +52,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12

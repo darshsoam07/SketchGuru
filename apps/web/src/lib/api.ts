@@ -1,9 +1,11 @@
 "use client";
 import { boardSchema, boardRequestSchema, impactSchema, stepSchema, syllabusSchema, type Board, type BoardRequest, type GraphStep, type Impact, type StudyProgress, type Syllabus } from "./schema";
 
-const configuredBase = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-export const isDemoTransport = !configuredBase;
-const root = isDemoTransport ? "/api/demo" : `${configuredBase}/api/v1`;
+// Default: same-origin `/api/v1`, proxied server-side to FastAPI (see lib/backend-proxy.ts). The browser never sees the
+// FastAPI address. The legacy PostgreSQL guest transport is opt-in (`NEXT_PUBLIC_DEMO_TRANSPORT=true`, a build-time flag
+// that carries no address) and is scheduled for removal in Phase 2.
+export const isDemoTransport = process.env.NEXT_PUBLIC_DEMO_TRANSPORT === "true";
+const root = isDemoTransport ? "/api/demo" : "/api/v1";
 
 export class ApiError extends Error {
   constructor(message: string, public status = 0) { super(message); this.name = "ApiError"; }

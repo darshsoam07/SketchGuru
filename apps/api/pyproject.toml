@@ -27,6 +27,8 @@ test = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# Makes `app` and `tests` importable for both `pytest` and `python -m pytest`, from apps/api, without an editable install.
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100

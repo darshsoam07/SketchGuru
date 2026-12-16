@@ -23,7 +23,7 @@ export default function AuthView() {
       <div className="brand-mark large">SG</div><p className="eyebrow">YOUR SEMESTER, SAVED</p>
       <h1>{mode === "login" ? "Welcome back to the margin." : "Start your visual notebook."}</h1>
       <p className="auth-intro">Keep boards, syllabus progress, and revision packs together across every study session.</p>
-      {isDemoTransport && <div className="demo-notice"><LockKeyhole size={18} /><div><strong>Hosted preview uses a guest notebook.</strong><span>Credential login activates when NEXT_PUBLIC_API_URL points to the included FastAPI service. No simulated authentication is used here.</span></div></div>}
+      {isDemoTransport && <div className="demo-notice"><LockKeyhole size={18} /><div><strong>Hosted preview uses a guest notebook.</strong><span>Credential login is available when the app runs without NEXT_PUBLIC_DEMO_TRANSPORT and the included FastAPI service is reachable. No simulated authentication is used here.</span></div></div>}
       <form onSubmit={submit} className="auth-form">
         {mode === "register" && <label>Full name<div className="input-with-icon"><UserRound size={17} /><input name="name" minLength={2} maxLength={80} required autoComplete="name" placeholder="Aarav Sharma" /></div></label>}
         <label>University email<div className="input-with-icon"><Mail size={17} /><input name="email" type="email" required autoComplete="email" placeholder="you@college.ac.in" /></div></label>

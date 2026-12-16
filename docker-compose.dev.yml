@@ -1,0 +1,7 @@
+# Opt-in developer override. Publishes MongoDB on the loopback interface ONLY (never 0.0.0.0).
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Do not use this file on a shared or internet-reachable host: MongoDB has no authentication here.
+services:
+  mongo:
+    ports:
+      - "127.0.0.1:27017:27017"
