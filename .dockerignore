@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+.env
+apps/api/.env
+apps/web/.env
+**/__pycache__
+.pytest_cache
