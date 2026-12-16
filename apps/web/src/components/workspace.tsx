@@ -15,31 +15,45 @@ const seedShortcuts = ["TCP Three-Way Handshake", "OS Deadlock & Coffman Conditi
 type Toast = { id: number; message: string };
 type Breadcrumb = { id: string; topic: string };
 
+function readSavedWorkspace(): { board_id?: string; step?: number; mode?: DisplayMode } {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(localStorage.getItem("sketchguru:workspace") ?? "{}") as { board_id?: string; step?: number; mode?: DisplayMode }; }
+  catch { return {}; }
+}
+
 export default function Workspace({ initialBoards, initialSyllabi, initialProgress, initialBoardId, focusSyllabus = false }: { initialBoards: Board[]; initialSyllabi: Syllabus[]; initialProgress: StudyProgress[]; initialBoardId?: string; focusSyllabus?: boolean }) {
+  const initialBoard = initialBoards.find((item) => item.board_id === initialBoardId) ?? initialBoards.find((item) => item.board_id === "demo_tcp") ?? initialBoards[0] ?? null;
   const [boards, setBoards] = useState(initialBoards); const [syllabi, setSyllabi] = useState(initialSyllabi); const [progress, setProgress] = useState(initialProgress);
-  const [board, setBoard] = useState<Board | null>(null); const [activeStep, setActiveStep] = useState(1); const [displayMode, setDisplayMode] = useState<DisplayMode>("plain");
+  const [board, setBoard] = useState<Board | null>(initialBoard);
+  const [activeStep, setActiveStep] = useState(() => {
+    if (!initialBoard) return 1;
+    const saved = readSavedWorkspace();
+    const savedProgress = initialProgress.find((item) => item.board_id === initialBoard.board_id);
+    return Math.min(initialBoard.steps.length, Math.max(1, saved.board_id === initialBoard.board_id ? saved.step ?? 1 : savedProgress?.last_step ?? 1));
+  });
+  const [displayMode, setDisplayMode] = useState<DisplayMode>(() => {
+    if (!initialBoard) return "plain";
+    const saved = readSavedWorkspace();
+    return saved.mode ?? (initialBoard.language === "hinglish" ? "hinglish" : "plain");
+  });
   const [leftTab, setLeftTab] = useState<"syllabus" | "library">(focusSyllabus ? "syllabus" : "library"); const [topic, setTopic] = useState(""); const [level, setLevel] = useState<Board["level"]>("undergrad");
   const [generating, setGenerating] = useState(false); const [streamMeta, setStreamMeta] = useState<StreamMeta | null>(null); const [streamedSteps, setStreamedSteps] = useState<GraphStep[]>([]);
   const [playing, setPlaying] = useState(false); const [layout, setLayout] = useState<BoardLayout | null>(null); const [selectedNodeId, setSelectedNodeId] = useState(""); const [impact, setImpact] = useState<Impact | null>(null); const [impactLoading, setImpactLoading] = useState(false);
-  const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([]); const [exportOpen, setExportOpen] = useState(false); const [exporting, setExporting] = useState(""); const [revisionOpen, setRevisionOpen] = useState(false); const [toasts, setToasts] = useState<Toast[]>([]);
+  const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>(() => initialBoard ? [{ id: initialBoard.board_id, topic: initialBoard.topic }] : []); const [exportOpen, setExportOpen] = useState(false); const [exporting, setExporting] = useState(""); const [revisionOpen, setRevisionOpen] = useState(false); const [toasts, setToasts] = useState<Toast[]>([]);
   const abortRef = useRef<AbortController | null>(null); const impactRequest = useRef(0); const ready = useRef(false); const toastId = useRef(0);
   const notify = useCallback((message: string) => { const id = ++toastId.current; setToasts((items) => [...items, { id, message }]); window.setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 4600); }, []);
   const onLayout = useCallback((value: BoardLayout | null) => setLayout(value), []);
 
   const initialiseBoard = useCallback((chosen: Board) => {
-    let saved: { board_id?: string; step?: number; mode?: DisplayMode } = {};
-    try { saved = JSON.parse(localStorage.getItem("sketchguru:workspace") ?? "{}") as typeof saved; } catch { saved = {}; }
+    const saved = readSavedWorkspace();
     const savedProgress = progress.find((item) => item.board_id === chosen.board_id);
     setBoard(chosen); setBreadcrumbs([{ id: chosen.board_id, topic: chosen.topic }]);
     setActiveStep(Math.min(chosen.steps.length, Math.max(1, saved.board_id === chosen.board_id ? saved.step ?? 1 : savedProgress?.last_step ?? 1)));
     setDisplayMode(saved.mode ?? (chosen.language === "hinglish" ? "hinglish" : "plain")); setImpact(null); setSelectedNodeId(""); ready.current = true;
   }, [progress]);
   useEffect(() => {
-    const chosen = initialBoards.find((item) => item.board_id === initialBoardId) ?? initialBoards.find((item) => item.board_id === "demo_tcp") ?? initialBoards[0];
-    if (chosen) initialiseBoard(chosen);
+    ready.current = true;
     return () => abortRef.current?.abort();
-    // Initial props are loaded once before the studio mounts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -55,8 +69,15 @@ export default function Workspace({ initialBoards, initialSyllabi, initialProgre
 
   useEffect(() => {
     if (!playing || !board) return;
-    if (activeStep >= board.steps.length) { setPlaying(false); return; }
-    const timer = window.setTimeout(() => setActiveStep((step) => Math.min(board.steps.length, step + 1)), 2800);
+    if (activeStep >= board.steps.length) {
+      const stopTimer = window.setTimeout(() => setPlaying(false), 0);
+      return () => window.clearTimeout(stopTimer);
+    }
+    const timer = window.setTimeout(() => {
+      const next = Math.min(board.steps.length, activeStep + 1);
+      setActiveStep(next);
+      if (next >= board.steps.length) setPlaying(false);
+    }, 2800);
     return () => window.clearTimeout(timer);
   }, [playing, activeStep, board]);
   useEffect(() => {

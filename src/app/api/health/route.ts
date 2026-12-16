@@ -1,19 +1,24 @@
 export const dynamic = "force-dynamic";
+
+// Liveness of the web tier = "can it reach the FastAPI service it proxies to?".
+// The legacy PostgreSQL guest transport (Phase 2 removal) keeps its own check, selected by the same build-time flag the client uses.
 export async function GET() {
-  try {
-    if (process.env.DATABASE_URL) {
-      const [{ db }, { sql }] = await Promise.all([import("@/db"), import("drizzle-orm")]);
+  if (process.env.NEXT_PUBLIC_DEMO_TRANSPORT === "true") {
+    try {
+      const [{ db }, { sql }, { ensureDemoData }] = await Promise.all([import("@/db"), import("drizzle-orm"), import("@web/lib/demo-store")]);
       await db.execute(sql`select 1`);
-      if (!process.env.NEXT_PUBLIC_API_URL) {
-        const { ensureDemoData } = await import("@web/lib/demo-store");
-        await ensureDemoData();
-      }
-      return Response.json({ ok: true, service: "web", database: "postgresql" });
+      await ensureDemoData();
+      return Response.json({ ok: true, service: "web", transport: "demo", database: "postgresql" });
+    } catch {
+      return Response.json({ ok: false, service: "web", transport: "demo", check: "postgresql", error: "unreachable" }, { status: 503 });
     }
-    const response = await fetch(`${process.env.API_INTERNAL_URL ?? "http://localhost:8000"}/health`, { cache: "no-store" });
-    if (!response.ok) throw new Error("API unhealthy");
-    return Response.json({ ok: true, service: "web", api: "fastapi" });
+  }
+  const upstream = process.env.API_INTERNAL_URL?.trim() || "http://localhost:8000";
+  try {
+    const response = await fetch(new URL("/health", upstream), { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return Response.json({ ok: false, service: "web", transport: "fastapi", check: "fastapi", error: "unhealthy", upstream_status: response.status }, { status: 503 });
+    return Response.json({ ok: true, service: "web", transport: "fastapi", api: "fastapi" });
   } catch {
-    return Response.json({ ok: false }, { status: 500 });
+    return Response.json({ ok: false, service: "web", transport: "fastapi", check: "fastapi", error: "unreachable" }, { status: 503 });
   }
 }

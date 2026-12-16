@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build / tooling output
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Secrets and local environment (commit only the *.example templates)
+.env
+.env.*
+!.env.example
+apps/api/.env
+apps/api/.env.*
+!apps/api/.env.example
+
+# Logs, editors, OS files
+*.log
+npm-debug.log*
+.DS_Store
+.idea/
+.vscode/
+Thumbs.db

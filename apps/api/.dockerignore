@@ -1,0 +1,10 @@
+# Build context for apps/api/Dockerfile is apps/api.
+.venv
+__pycache__
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.egg-info
+tests
+.env
+.env.*
